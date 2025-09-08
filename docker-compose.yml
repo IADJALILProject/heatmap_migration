@@ -1,0 +1,77 @@
+version: '3.8'
+
+services:
+  clickhouse:
+    image: clickhouse/clickhouse-server:25.7
+    container_name: ch-poc-simple
+    restart: unless-stopped
+    ports: ["8123:8123", "9100:9000"]
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DATABASE:-poc_clickhouse_2}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:-app}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-app123}
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    volumes:
+      - ch_data:/var/lib/clickhouse
+      - ch_logs:/var/log/clickhouse-server
+      - ./data/user_files:/var/lib/clickhouse/user_files:ro
+
+  postgres:
+    image: postgres:15
+    container_name: airflow-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  airflow-webserver:
+    build: ./airflow
+    image: ch-simple-airflow:2.8.1
+    depends_on: [clickhouse, postgres]
+    env_file: .env
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+      AIRFLOW_CONN_CLICKHOUSE_DEFAULT: clickhouse://app:app123@clickhouse:9000/poc_clickhouse_2
+      CLICKHOUSE_HOST: clickhouse
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./initdb:/opt/airflow/initdb:ro
+      - ./ingestion.py:/opt/airflow/workdir/ingestion.py:ro
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+    ports: ["8080:8080"]
+    command: >
+      bash -lc "
+        airflow db migrate &&
+        airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com || true &&
+        exec airflow webserver
+      "
+
+  airflow-scheduler:
+    build: ./airflow
+    image: ch-simple-airflow:2.8.1
+    depends_on: [clickhouse, postgres, airflow-webserver]
+    env_file: .env
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+      AIRFLOW_CONN_CLICKHOUSE_DEFAULT: clickhouse://app:app123@clickhouse:9000/poc_clickhouse_2
+      CLICKHOUSE_HOST: clickhouse
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./initdb:/opt/airflow/initdb:ro
+      - ./ingestion.py:/opt/airflow/workdir/ingestion.py:ro
+      - ./logs:/opt/airflow/logs
+      - ./plugins:/opt/airflow/plugins
+    command: bash -lc "exec airflow scheduler"
+
+volumes:
+  ch_data:
+  ch_logs:
+  pg_data:
