@@ -1,0 +1,8 @@
+streamlit>=1.36,<2
+pandas>=2.2,<3
+numpy>=1.26,<3
+plotly>=5.22,<6
+clickhouse-connect>=0.7,<1
+python-dotenv>=1.0,<2
+requests>=2.32,<3
+clickhouse-driver>=0.2,<0.3

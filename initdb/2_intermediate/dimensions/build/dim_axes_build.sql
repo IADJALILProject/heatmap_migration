@@ -1,0 +1,6 @@
+INSERT INTO {{ dag_run.conf.get('db', params.db) if dag_run else params.db }}.`dim_axes` 
+VALUES
+ ('battery_temperature','battery_temperature','uniform',0.5,   -20,  60, 'v1'),
+ ('battery_soc',        'battery_soc',        'uniform',0.01,    0,   1, 'v1'),
+ ('battery_current_positive','battery_current_positive','uniform',2,   0, 150, 'v1'),
+ ('battery_current_negative','battery_current_negative','uniform',2, -150,   0, 'v1');
